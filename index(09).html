@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Computer Hardware Quiz - Pro Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00d2ff; --secondary: #3a7bd5; --dark: #0f172a; --success: #10b981; --error: #ef4444; --white: #ffffff; }
+        body { font-family: 'Kanit', sans-serif; background: var(--dark); color: var(--white); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        #quiz-container { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border-radius: 24px; padding: 30px; width: 95%; max-width: 650px; border: 1px solid rgba(255,255,255,0.1); text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        .timer-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.1); border-radius: 10px; margin-bottom: 20px; }
+        #timer-fill { height: 100%; width: 100%; background: linear-gradient(to right, var(--primary), var(--secondary)); border-radius: 10px; transition: width 1s linear; }
+        .q-img { width: 100%; height: 220px; object-fit: cover; border-radius: 16px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1); }
+        .options-grid { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+        .option-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px; border-radius: 12px; color: var(--white); cursor: pointer; transition: 0.2s; font-size: 1rem; }
+        .option-btn:hover:not([disabled]) { background: var(--secondary); border-color: var(--primary); }
+        .correct { background: var(--success) !important; }
+        .wrong { background: var(--error) !important; }
+        #next-btn { display: none; margin: 20px auto 0; padding: 12px 40px; border-radius: 30px; background: var(--primary); border: none; color: white; font-weight: 600; cursor: pointer; }
+        #result-screen { display: none; }
+        .score-val { font-size: 4rem; color: var(--primary); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div id="game-screen">
+        <div class="timer-bar"><div id="timer-fill"></div></div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:0.8rem; color:var(--primary)">
+            <span id="q-count">ข้อที่ 1/20</span>
+            <span id="timer-text">30 วินาที</span>
+        </div>
+        <img id="question-image" src="" class="q-img" alt="Hardware">
+        <h2 id="question-text" style="margin-bottom:20px; font-size:1.2rem">กำลังโหลด...</h2>
+        <div class="options-grid" id="options-box"></div>
+        <div id="feedback" style="margin-top:15px; font-size:0.9rem; min-height:40px"></div>
+        <button id="next-btn" onclick="nextQuestion()">ถัดไป (Next)</button>
+    </div>
+
+    <div id="result-screen">
+        <h2>สรุปผลคะแนน</h2>
+        <div class="score-val" id="final-score">0</div>
+        <p>จากคะแนนเต็ม 20 คะแนน</p>
+        <button id="next-btn" style="display:block" onclick="location.reload()">เล่นอีกครั้ง</button>
+    </div>
+</div>
+
+<script>
+    // อ้างอิงข้อมูลอุปกรณ์จากแหล่งข้อมูล [1, 4, 6, 8-10]
+    const questions = [
+        { q: "อุปกรณ์ใดทำหน้าที่เป็น 'สมอง' ประมวลผลข้อมูลหลัก?", a: ["RAM", "CPU", "GPU", "Case"], cor: 1, img: "https://images.unsplash.com/photo-1591799264318-7e6ef8ddb7ea?w=600", info: "CPU คือหน่วยประมวลผลกลาง [1, 3, 7]" },
+        { q: "หน่วยความจำใดใช้เก็บข้อมูลชั่วคราวขณะเครื่องทำงาน?", a: ["Hard Disk", "Monitor", "RAM", "Power Supply"], cor: 2, img: "https://images.unsplash.com/photo-1562976540-1502c2145186?w=600", info: "RAM เป็นหน่วยความจำหลักไม่ถาวร [6, 7]" },
+        { q: "แผงวงจรหลักที่เชื่อมต่ออุปกรณ์ทุกอย่างเข้าด้วยกัน?", a: ["Mainboard", "Sound Card", "SSD", "CPU Fan"], cor: 0, img: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600", info: "เมนบอร์ดคือศูนย์รวมการทำงานของอุปกรณ์ทั้งหมด [9, 10]" },
+        { q: "อุปกรณ์ที่เน้นประมวลผลกราฟิกและภาพหน้าจอ?", a: ["CPU", "RAM", "GPU", "Hard Disk"], cor: 2, img: "https://images.unsplash.com/photo-1591488320449-011701bb6704?w=600", info: "GPU เป็นเลิศด้านงานประมวลผลขนานและกราฟิก [11, 12]" },
+        { q: "อุปกรณ์ใดห่อหุ้มป้องกันชิ้นส่วนภายใน (เปรียบเหมือนกะโหลก)?", a: ["Case", "Power Supply", "Monitor", "Keyboard"], cor: 0, img: "https://images.unsplash.com/photo-1547082299-de196ea013d6?w=600", info: "เคสทำหน้าที่ห่อหุ้มอุปกรณ์ไม่ให้เสียหาย [4, 10]" },
+        { q: "จอภาพแบบแบนที่นิยมใช้ในปัจจุบันเรียกว่าอะไร?", a: ["CRT", "LCD/LED", "Printer", "Scanner"], cor: 1, img: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=600", info: "จอ LCD ใช้ผลึกเหลวแสดงผลภาพ [8, 13]" },
+        { q: "อุปกรณ์สำหรับป้อนข้อมูลตัวอักษรและคำสั่ง?", a: ["Mouse", "Speaker", "Keyboard", "Webcam"], cor: 2, img: "https://images.unsplash.com/photo-1511467687858-23d96c32e4ae?w=600", info: "แป้นพิมพ์เป็นอุปกรณ์รับเข้าข้อมูลหลัก [10, 14]" },
+        { q: "อุปกรณ์ใดทำหน้าที่จ่ายกระแสไฟฟ้าให้คอมพิวเตอร์?", a: ["UPS", "Power Supply", "Battery", "Case"], cor: 1, img: "https://images.unsplash.com/photo-1555664424-778a1e5e1b48?w=600", info: "Power Supply แปลงไฟไปเลี้ยงวงจร [10]" },
+        { q: "อุปกรณ์เก็บข้อมูลถาวรที่มีจานแม่เหล็กอยู่ภายใน?", a: ["RAM", "Hard Disk", "Flash Drive", "CPU"], cor: 1, img: "https://images.unsplash.com/photo-1531492746076-1a1bd9ad2052?w=600", info: "ฮาร์ดดิสก์ใช้เก็บข้อมูลได้แม้ปิดเครื่อง [15]" },
+        { q: "อุปกรณ์ชี้ตำแหน่งที่เลื่อนไปมาบนหน้าจอ?", a: ["Mouse", "Microphone", "Monitor", "Printer"], cor: 0, img: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600", info: "เมาส์ช่วยชี้ตำแหน่งและสั่งงานสะดวกขึ้น [10, 16]" },
+        { q: "ใช้สำหรับสแกนรูปภาพหรือข้อความเข้าเครื่อง?", a: ["Printer", "Scanner", "Webcam", "Projector"], cor: 1, img: "https://images.unsplash.com/photo-1590333064319-354452033c46?w=600", info: "แสกนเนอร์แปลงภาพจริงเป็นไฟล์ข้อมูล [16]" },
+        { q: "อุปกรณ์ฉายภาพขนาดใหญ่เพื่อการนำเสนอ?", a: ["LCD", "Projector", "Scanner", "Speaker"], cor: 1, img: "https://images.unsplash.com/photo-1535016120720-40c646bebbfc?w=600", info: "โปรเจกเตอร์ช่วยแสดงภาพให้มีขนาดใหญ่ขึ้น [17]" },
+        { q: "อุปกรณ์ที่แสดงผลข้อมูลออกมาในรูปของกระดาษ?", a: ["Scanner", "Plotter", "Printer", "Monitor"], cor: 2, img: "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=600", info: "เครื่องพิมพ์ส่งออกข้อมูลโดยใช้หมึกบนกระดาษ [17]" },
+        { q: "อุปกรณ์รับเสียงแล้วแปลงเป็นสัญญาณไฟฟ้า?", a: ["Speaker", "Microphone", "Webcam", "Headphone"], cor: 1, img: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=600", info: "ไมโครโฟนทำหน้าที่รับคลื่นเสียงเข้าสู่ระบบ [18]" },
+        { q: "อุปกรณ์ที่ถ่ายทอดเสียงและขยายเสียงจากคอมพิวเตอร์?", a: ["Speaker", "Monitor", "GPU", "Mainboard"], cor: 0, img: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=600", info: "ลำโพงแสดงผลในรูปของเสียงพูดหรือดนตรี [18]" },
+        { q: "กล้องที่ใช้สนทนาแบบเห็นหน้าผ่านเครือข่าย?", a: ["DSLR", "CCTV", "Webcam", "Scanner"], cor: 2, img: "https://images.unsplash.com/photo-1603162591429-19293a473852?w=600", info: "เว็บแคมจับภาพเคลื่อนไหวส่งผ่านเครือข่าย [17]" },
+        { q: "อุปกรณ์ขับแผ่นดิสก์เพื่ออ่านข้อมูล CD/DVD?", a: ["Flash Drive", "CD-ROM Drive", "Hard Disk", "SSD"], cor: 1, img: "https://images.unsplash.com/photo-1590523277543-a94d2e4eb00b?w=600", info: "ไดรฟ์ซีดีรอมใช้อ่านและเขียนแผ่นดิสก์ [3]" },
+        { q: "อุปกรณ์บันทึกข้อมูลขนาดเล็กที่พกพาสะดวก?", a: ["RAM", "Case", "Flash Drive", "Floppy Disk"], cor: 2, img: "https://images.unsplash.com/photo-1599947913303-34e233346120?w=600", info: "แฟลชไดรฟ์เป็นอุปกรณ์พกพาที่นิยมมาก [19]" },
+        { q: "ฮาร์ดดิสก์ที่ต่อจากภายนอกเพื่อสำรองข้อมูล?", a: ["Internal HD", "External HD", "RAM", "Cloud"], cor: 1, img: "https://images.unsplash.com/photo-1544652478-6653e09f18a2?w=600", info: "External Hard Disk ใช้บันทึกข้อมูลนอกเครื่อง [19]" },
+        { q: "อุปกรณ์จัดเก็บข้อมูลยุคใหม่ที่เร็วกว่า Hard Disk ปกติ?", a: ["SSD / M.2", "CD-ROM", "RAM", "Sound Card"], cor: 0, img: "https://images.unsplash.com/photo-1597852074816-d933c4d2b988?w=600", info: "SSD เป็นเทคโนโลยีเก็บข้อมูลความเร็วสูง [20]" }
+    ];
+
+    let currentIdx = 0; let score = 0; let timer; let timeLeft = 30;
+
+    function startTimer() {
+        timeLeft = 30; updateTimerUI();
+        timer = setInterval(() => {
+            timeLeft--; updateTimerUI();
+            if (timeLeft <= 0) { clearInterval(timer); showAnswer(-1); }
+        }, 1000);
+    }
+
+    function updateTimerUI() {
+        document.getElementById('timer-text').innerText = timeLeft + ' วินาที';
+        document.getElementById('timer-fill').style.width = (timeLeft / 30 * 100) + '%';
+    }
+
+    function loadQuestion() {
+        clearInterval(timer);
+        const d = questions[currentIdx];
+        document.getElementById('q-count').innerText = `ข้อที่ ${currentIdx + 1}/20`;
+        document.getElementById('question-image').src = d.img;
+        document.getElementById('question-text').innerText = d.q;
+        document.getElementById('feedback').innerHTML = '';
+        document.getElementById('next-btn').style.display = 'none';
+        
+        const box = document.getElementById('options-box');
+        box.innerHTML = '';
+        d.a.forEach((choice, i) => {
+            const b = document.createElement('button');
+            b.className = 'option-btn';
+            b.innerText = choice;
+            b.onclick = () => showAnswer(i);
+            box.appendChild(b);
+        });
+        startTimer();
+    }
+
+    function showAnswer(idx) {
+        clearInterval(timer);
+        const d = questions[currentIdx];
+        const buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(b => b.disabled = true);
+        
+        if (idx === d.cor) {
+            score++;
+            buttons[idx].classList.add('correct');
+            document.getElementById('feedback').innerHTML = `<b style="color:var(--success)">ถูกต้อง!</b> ${d.info}`;
+        } else {
+            if(idx !== -1) buttons[idx].classList.add('wrong');
+            buttons[d.cor].classList.add('correct');
+            document.getElementById('feedback').innerHTML = `<b style="color:var(--error)">${idx===-1?'หมดเวลา!':'ผิด!'}</b> เฉลย: ${d.a[d.cor]} <br><small>${d.info}</small>`;
+        }
+        document.getElementById('next-btn').style.display = 'block';
+    }
+
+    function nextQuestion() {
+        currentIdx++;
+        if (currentIdx < questions.length) loadQuestion();
+        else {
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+            document.getElementById('final-score').innerText = score;
+        }
+    }
+    loadQuestion();
+</script>
+</body>
+</html>
